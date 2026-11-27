@@ -14,6 +14,7 @@
 #include "Timecycle.h"
 #include "Renderer.h"
 #include "Clouds.h"
+#include "SkyBox.h"
 
 #define SMALLSTRIPHEIGHT 4.0f
 #define HORIZSTRIPHEIGHT 48.0f
@@ -121,6 +122,8 @@ CClouds::Render(void)
 		return;
 
 	PUSH_RENDERGROUP("CClouds::Render");
+
+	CSkyBox::Render();
 
 	CCoronas::SunBlockedByClouds = false;
 

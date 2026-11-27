@@ -4,6 +4,7 @@
 #include "Game.h"
 #include "main.h"
 #include "RwHelper.h"
+#include "customobj/CustomObjImporter.h"
 #include "Accident.h"
 #include "Antennas.h"
 #include "Bridge.h"
@@ -586,6 +587,10 @@ bool CGame::Initialise(const char* datFile)
 
 	DMAudio.SetStartingTrackPositions(TRUE);
 	DMAudio.ChangeMusicMode(MUSICMODE_GAME);
+
+	// load any custom .obj objects dropped into <game root>/CUSTOMOBJ
+	CCustomObjImporter::Initialise();
+
 	return true;
 }
 

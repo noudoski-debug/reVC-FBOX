@@ -245,7 +245,38 @@ psNativeTextureSupport(void)
  */
 
 static void _psInitializeVibration() {}
-static void _psHandleVibration() {}
+
+// gamepad vibration for SDL2: forward CPad shake to SDL_GameControllerRumble
+static void _psHandleVibration(SDL_GameController *gamepad) {
+    if (gamepad == nullptr)
+        return;
+
+    CPad *pad = CPad::GetPad(0);
+    if (pad == nullptr)
+        return;
+
+    Uint16 strength = (Uint16)((unsigned)pad->ShakeFreq * 257u);	// 0..255 -> 0..65535
+
+    if (strength != 0 && pad->ShakeDur > 0) {
+        // refresh a short rumble every frame; SDL auto-stops after `frameMs`
+        Uint32 frameMs = 40;
+        SDL_GameControllerRumble(gamepad, strength, strength, frameMs);
+
+        int step = (int)CTimer::GetTimeStepInMilliseconds();
+        if (step <= 0) step = 1;
+        if (pad->ShakeDur <= step) {
+            pad->ShakeDur = 0;
+            pad->ShakeFreq = 0;
+            SDL_GameControllerRumble(gamepad, 0, 0, 0);
+        } else {
+            pad->ShakeDur = (int16)(pad->ShakeDur - step);
+        }
+    } else {
+        pad->ShakeDur = 0;
+        pad->ShakeFreq = 0;
+        SDL_GameControllerRumble(gamepad, 0, 0, 0);
+    }
+}
 
 /*
  *****************************************************************************
@@ -1995,7 +2026,7 @@ void CapturePad(RwInt32 padID)
             pad->PCTempJoyState.RightStickY = (int32)(rightStickPos.y * 128.0f * ControlsManager.m_rStickSensY);
     }
 
-    _psHandleVibration();
+    _psHandleVibration(gamepad);
 }
 
 void joysChangeCB(int jid, int event)
