@@ -375,6 +375,10 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
         // Set up JNI
         SDL.setupJNI();
+        String gamePath = getIntent().getStringExtra("com.revc.game.GAME_PATH");
+        if (gamePath != null) {
+            nativeSetenv("STORAGE_ROOT", gamePath);
+        }
 
         // Initialize state
         SDL.initialize();
