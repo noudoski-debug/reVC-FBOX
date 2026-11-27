@@ -85,7 +85,8 @@ android {
             jniLibs.srcDirs = [
                 'jniLibs',
                 rootProject.file('../../vendor/openal-soft/libs/Android'),
-                rootProject.file('../../vendor/mpg123/lib/Android')
+                rootProject.file('../../vendor/mpg123/lib/Android'),
+                rootProject.file('../../vendor/sdl2/libs/Android')
             ]
         }
     }

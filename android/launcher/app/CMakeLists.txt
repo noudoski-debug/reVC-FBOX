@@ -50,6 +50,11 @@ set(mpg123_LIBRARIES "${REVC_GAME_DIR}/vendor/mpg123/lib/Android/${ANDROID_ABI}/
 if(NOT EXISTS "${mpg123_LIBRARIES}")
     message(FATAL_ERROR "mpg123 binary missing for Android ABI ${ANDROID_ABI}: ${mpg123_LIBRARIES}")
 endif()
+set(SDL2_INCLUDE_DIR "${REVC_GAME_DIR}/vendor/sdl2/include" CACHE PATH "SDL2 headers" FORCE)
+set(SDL2_LIBRARY "${REVC_GAME_DIR}/vendor/sdl2/libs/Android/${ANDROID_ABI}/libSDL2.so" CACHE FILEPATH "Android SDL2 library" FORCE)
+if(NOT EXISTS "${SDL2_LIBRARY}")
+    message(FATAL_ERROR "SDL2 binary missing for Android ABI ${ANDROID_ABI}: ${SDL2_LIBRARY}")
+endif()
 
 # ────────────────────────────────────────────────────────────────────────────────
 # ➕ Add Game Subdirectory If Available
