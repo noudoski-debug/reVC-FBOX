@@ -45,6 +45,11 @@ set(OPENAL_LIBRARY "${REVC_GAME_DIR}/vendor/openal-soft/libs/Android/${ANDROID_A
 if(NOT EXISTS "${OPENAL_LIBRARY}")
     message(FATAL_ERROR "OpenAL binary missing for Android ABI ${ANDROID_ABI}: ${OPENAL_LIBRARY}")
 endif()
+set(mpg123_INCLUDE_DIR "${REVC_GAME_DIR}/vendor/mpg123/include" CACHE PATH "mpg123 headers" FORCE)
+set(mpg123_LIBRARIES "${REVC_GAME_DIR}/vendor/mpg123/lib/Android/${ANDROID_ABI}/libmpg123.so" CACHE FILEPATH "Android mpg123 library" FORCE)
+if(NOT EXISTS "${mpg123_LIBRARIES}")
+    message(FATAL_ERROR "mpg123 binary missing for Android ABI ${ANDROID_ABI}: ${mpg123_LIBRARIES}")
+endif()
 
 # ────────────────────────────────────────────────────────────────────────────────
 # ➕ Add Game Subdirectory If Available
