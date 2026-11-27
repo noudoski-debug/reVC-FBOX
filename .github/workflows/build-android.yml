@@ -6,11 +6,13 @@ on:
     paths:
       - 'android/launcher/**'
       - 'src/**'
+      - 'vendor/openal-soft/**'
   pull_request:
     branches: [ "miami" ]
     paths:
       - 'android/launcher/**'
       - 'src/**'
+      - 'vendor/openal-soft/**'
   release:
     types: published 
 
@@ -42,6 +44,12 @@ jobs:
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
+
+      - name: Verify Android OpenAL binaries
+        run: |
+          test -f ../../vendor/openal-soft/include/AL/al.h
+          test -f ../../vendor/openal-soft/libs/Android/armeabi-v7a/libopenal.so
+          test -f ../../vendor/openal-soft/libs/Android/arm64-v8a/libopenal.so
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

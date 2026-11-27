@@ -38,6 +38,14 @@ get_filename_component(REVC_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" ABSOLUTE)
 set(REVC_GAME_DIR "${REVC_ROOT_DIR}/../../../")
 message(" *  📂 Game source directory set to: ${REVC_GAME_DIR}")
 
+# Use the ABI-matched OpenAL binaries shipped with the repository. Android CI
+# runners do not provide a system OpenAL package for the NDK toolchain.
+set(OPENAL_INCLUDE_DIR "${REVC_GAME_DIR}/vendor/openal-soft/include" CACHE PATH "OpenAL headers" FORCE)
+set(OPENAL_LIBRARY "${REVC_GAME_DIR}/vendor/openal-soft/libs/Android/${ANDROID_ABI}/libopenal.so" CACHE FILEPATH "Android OpenAL library" FORCE)
+if(NOT EXISTS "${OPENAL_LIBRARY}")
+    message(FATAL_ERROR "OpenAL binary missing for Android ABI ${ANDROID_ABI}: ${OPENAL_LIBRARY}")
+endif()
+
 # ────────────────────────────────────────────────────────────────────────────────
 # ➕ Add Game Subdirectory If Available
 # ────────────────────────────────────────────────────────────────────────────────

@@ -222,8 +222,8 @@ void CHud::Draw()
 	RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void*)rwTEXTUREADDRESSCLAMP);
 	RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)FALSE);
 
-	// disable hud via second controller
-	if (CPad::GetPad(1)->GetStartJustDown())
+	// The second pad is optional on platforms with a single controller.
+	if (CPad::GetPad(1) && CPad::GetPad(1)->GetStartJustDown())
 		m_Wants_To_Draw_Hud = !m_Wants_To_Draw_Hud;
 
 	if (CReplay::IsPlayingBack())
@@ -236,6 +236,9 @@ void CHud::Draw()
 		bool DrawCrossHairPC = false;
 
 		CPlayerPed *playerPed = FindPlayerPed();
+		if (!playerPed)
+			return;
+
 		eWeaponType WeaponType = playerPed->GetWeapon()->m_eWeaponType;
 		int32 Mode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
 
