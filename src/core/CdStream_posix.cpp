@@ -224,20 +224,18 @@ CdStreamInit(int32 numChannels)
 {
 	struct statvfs fsInfo;
 #if defined ANDROID
-	char imgPath[MAX_PATH];
-	if(StorageRootBuffer == NULL) {
-		char pwd[128];
-		getcwd(pwd, 128);
-		setenv("STORAGE_ROOT", pwd, 1);
-        debug("%s\n", pwd);
+	if (StorageRootBuffer == NULL)
+		StorageRootBuffer = getenv("STORAGE_ROOT");
+	if (StorageRootBuffer == NULL) {
+		char pwd[MAX_PATH];
+		if (getcwd(pwd, sizeof(pwd)) == NULL)
+			return;
+		if (setenv("STORAGE_ROOT", pwd, 1) != 0)
+			return;
+		StorageRootBuffer = getenv("STORAGE_ROOT");
 	}
-	
 	debug("FILES %s\n", StorageRootBuffer);
-	strcpy(imgPath, StorageRootBuffer);
-	strcat(imgPath, "/models/gta3.img");
-    debug("%s\n", imgPath);
-
-    if((statvfs(imgPath, &fsInfo)) < 0)
+	if (statvfs(StorageRootBuffer, &fsInfo) < 0)
 #elif !defined(ANDROID)
     if((statvfs("models/gta3.img", &fsInfo)) < 0)
 #endif

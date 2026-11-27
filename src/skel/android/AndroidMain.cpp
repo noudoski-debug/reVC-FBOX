@@ -28,6 +28,17 @@ JAVA_WRAPPER Java_org_libsdl_app_SDLActivity_nativeSetupJNI(JNIEnv* env, jobject
     g_pJavaWrapper = new CJavaWrapper(env, initGame);
 }
 
+JAVA_WRAPPER Java_org_libsdl_app_SDLActivity_nativeSetGamePath(JNIEnv* env, jobject, jstring value)
+{
+    const char* root = env->GetStringUTFChars(value, NULL);
+    if (root == NULL)
+        return;
+
+    if (setenv("STORAGE_ROOT", root, 1) == 0)
+        StorageRootBuffer = getenv("STORAGE_ROOT");
+    env->ReleaseStringUTFChars(value, root);
+}
+
 JAVA_WRAPPER Java_com_revc_game_core_REVC_setGamePath(JNIEnv *env, jobject obj, jstring value)
 {
     const char* root = env->GetStringUTFChars(value, NULL);

@@ -377,7 +377,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         SDL.setupJNI();
         String gamePath = getIntent().getStringExtra("com.revc.game.GAME_PATH");
         if (gamePath != null) {
-            nativeSetenv("STORAGE_ROOT", gamePath);
+            nativeSetGamePath(gamePath);
         }
 
         // Initialize state
@@ -929,6 +929,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     public static native String nativeGetHint(String name);
     public static native boolean nativeGetHintBoolean(String name, boolean default_value);
     public static native void nativeSetenv(String name, String value);
+    public static native void nativeSetGamePath(String path);
     public static native void onNativeOrientationChanged(int orientation);
     public static native void nativeAddTouch(int touchId, String name);
     public static native void nativePermissionResult(int requestCode, boolean result);
