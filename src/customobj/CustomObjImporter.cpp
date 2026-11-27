@@ -34,7 +34,7 @@ struct MaterialInfo
 	std::string name;
 	RwRGBA color;
 	std::string texture;	// diffuse texture name (no path/extension), empty = none
-	MaterialInfo() { color.r = color.g = color.b = color.a = 255; }
+	MaterialInfo() { color.red = color.green = color.blue = color.alpha = 255; }
 };
 
 struct OutVertex
@@ -138,10 +138,10 @@ static void ParseMTL(const std::string &filename, std::vector<MaterialInfo> &mat
 			float r = 1.0f, g = 1.0f, b = 1.0f;
 			if(sscanf(s.c_str() + 2, "%f %f %f", &r, &g, &b) >= 1){
 				MaterialInfo &m = materials[cur];
-				m.color.r = (RwUInt8)(r < 0.0f ? 0 : r > 1.0f ? 255 : r * 255.0f + 0.5f);
-				m.color.g = (RwUInt8)(g < 0.0f ? 0 : g > 1.0f ? 255 : g * 255.0f + 0.5f);
-				m.color.b = (RwUInt8)(b < 0.0f ? 0 : b > 1.0f ? 255 : b * 255.0f + 0.5f);
-				m.color.a = 255;
+				m.color.red = (RwUInt8)(r < 0.0f ? 0 : r > 1.0f ? 255 : r * 255.0f + 0.5f);
+				m.color.green = (RwUInt8)(g < 0.0f ? 0 : g > 1.0f ? 255 : g * 255.0f + 0.5f);
+				m.color.blue = (RwUInt8)(b < 0.0f ? 0 : b > 1.0f ? 255 : b * 255.0f + 0.5f);
+				m.color.alpha = 255;
 			}
 		} else if(cur >= 0 && StartsWith(s, "map_Kd")){
 			// last token on the line is the texture filename
@@ -503,10 +503,10 @@ int CCustomObjImporter::LoadOBJ(const char *path, const char *name)
 	for(int m = 0; m < numMaterials; m++){
 		RpMaterial *mat = RpMaterialCreate();
 		RwRGBA col;
-		col.r = materials[m].color.r;
-		col.g = materials[m].color.g;
-		col.b = materials[m].color.b;
-		col.a = 255;
+		col.red = materials[m].color.red;
+		col.green = materials[m].color.green;
+		col.blue = materials[m].color.blue;
+		col.alpha = 255;
 		RpMaterialSetColor(mat, &col);
 		if(!materials[m].texture.empty()){
 			RwTexture *tex = RwTextureRead(materials[m].texture.c_str(), nil);
