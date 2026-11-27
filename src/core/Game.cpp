@@ -4,7 +4,7 @@
 #include "Game.h"
 #include "main.h"
 #include "RwHelper.h"
-#include "customobj/CustomObjImporter.h"
+#include "CustomObjImporter.h"
 #include "Accident.h"
 #include "Antennas.h"
 #include "Bridge.h"
