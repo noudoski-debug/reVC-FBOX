@@ -39,6 +39,16 @@ JAVA_WRAPPER Java_org_libsdl_app_SDLActivity_nativeSetGamePath(JNIEnv* env, jobj
     env->ReleaseStringUTFChars(value, root);
 }
 
+JAVA_WRAPPER Java_org_libsdl_app_SDLActivity_nativeSetLauncherSettings(JNIEnv*, jclass, jfloat deadzone, jfloat sensitivity, jboolean vibration)
+{
+    char value[32];
+    snprintf(value, sizeof(value), "%f", deadzone);
+    setenv("FBOX_DEADZONE", value, 1);
+    snprintf(value, sizeof(value), "%f", sensitivity);
+    setenv("FBOX_SENSITIVITY", value, 1);
+    setenv("FBOX_VIBRATION", vibration ? "1" : "0", 1);
+}
+
 JAVA_WRAPPER Java_com_revc_game_core_REVC_setGamePath(JNIEnv *env, jobject obj, jstring value)
 {
     const char* root = env->GetStringUTFChars(value, NULL);

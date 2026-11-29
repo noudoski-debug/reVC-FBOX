@@ -247,14 +247,23 @@ psNativeTextureSupport(void)
 static void _psInitializeVibration() {}
 
 // gamepad vibration for SDL2: forward CPad shake to SDL_GameControllerRumble
-static void _psHandleVibration(SDL_GameController *gamepad) {
+static void _psHandleVibration(SDL_GameController *gamepad, int padID) {
     if (gamepad == nullptr)
         return;
 
-    CPad *pad = CPad::GetPad(0);
+    CPad *pad = CPad::GetPad(padID);
     if (pad == nullptr)
         return;
 
+#ifdef ANDROID
+    const char *vibration = getenv("FBOX_VIBRATION");
+    if (vibration && vibration[0] == '0') {
+        SDL_GameControllerRumble(gamepad, 0, 0, 0);
+        pad->ShakeDur = 0;
+        pad->ShakeFreq = 0;
+        return;
+    }
+#endif
     Uint16 strength = (Uint16)((unsigned)pad->ShakeFreq * 257u);	// 0..255 -> 0..65535
 
     if (strength != 0 && pad->ShakeDur > 0) {
@@ -1930,21 +1939,36 @@ RwV2d rightStickPos;
 
 void CapturePad(RwInt32 padID)
 {
-    static SDL_GameController* gamepad = nullptr;
+#ifdef ANDROID
+    const char *deadzone = getenv("FBOX_DEADZONE");
+    const char *sensitivity = getenv("FBOX_SENSITIVITY");
+    if (deadzone) {
+        float value = (float)atof(deadzone);
+        if (value >= 0.0f && value <= 0.4f)
+            ControlsManager.m_lStickDeadzone = ControlsManager.m_rStickDeadzone = value;
+    }
+    if (sensitivity) {
+        float value = (float)atof(sensitivity);
+        if (value >= 0.25f && value <= 2.0f) {
+            ControlsManager.m_lStickSensX = ControlsManager.m_lStickSensY = value;
+            ControlsManager.m_rStickSensX = ControlsManager.m_rStickSensY = value;
+        }
+    }
+#endif
+    SDL_GameController* gamepad = nullptr;
 
     if (padID == 0)
         gamepad = gamepad1;
     else if(padID == 1)
         gamepad = gamepad2;
     else
-        assert("invalid padID");
+        return;
 
     if (gamepad == nullptr)
         return;
 
     SDL_Joystick* joy = SDL_GameControllerGetJoystick(gamepad);
     int joyId = SDL_JoystickInstanceID(joy);
-    int numAxes = SDL_JoystickNumAxes(joy);
 
     if (ControlsManager.m_bFirstCapture == false) {
         memcpy(&ControlsManager.m_OldState, &ControlsManager.m_NewState, sizeof(ControlsManager.m_NewState));
@@ -1955,31 +1979,21 @@ void CapturePad(RwInt32 padID)
     }
 
     // Update buttons state
-    for (int i = 0; i < SDL_CONTROLLER_BUTTON_MAX; ++i) {
+    for (int i = 0; i < 15; ++i) {
         int state = SDL_GameControllerGetButton(gamepad, (SDL_GameControllerButton) i);
         assert(state == 0 || state == 1);
         ControlsManager.m_NewState.buttons[i] = state;
         ControlsManager.m_NewState.mappedButtons[i] = !!state;
     }
 
-    ControlsManager.m_NewState.numButtons = SDL_CONTROLLER_BUTTON_MAX - 1;
+    ControlsManager.m_NewState.numButtons = 17;
     ControlsManager.m_NewState.id = joyId;
     ControlsManager.m_NewState.isGamepad = true; // SDL_IsGameController(joyId);
 
-    if (ControlsManager.m_NewState.isGamepad) {
-        // TRIGGERLEFT/RIGHT are in range 0..32767, which needs to be converted to -1 (released) .. 1 (pressed)
-        float lt = (SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_TRIGGERLEFT) - 16384.0) / 16384.0;
-        float rt = (SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) - 16384.0) / 16384.0;
-
-        // glfw returns 0.0 for non-existent axises(which is bullocks) so we treat it as deadzone, and keep value of previous frame.
-        // otherwise if this axis is present, -1 = released, 1 = pressed
-        if (lt != 0.0f)
-            ControlsManager.m_NewState.mappedButtons[15] = lt > -0.8f;
-
-        if (rt != 0.0f)
-            ControlsManager.m_NewState.mappedButtons[16] = rt > -0.8f;
-    }
-    // TODO? L2-R2 axes(not buttons-that's fine) on joysticks that don't have SDL gamepad mapping AREN'T handled, and I think it's impossible to do without mapping.
+    // SDL controller triggers return 0 when released, including absent axes.
+    // Always refresh them so a released trigger cannot retain its old state.
+    ControlsManager.m_NewState.mappedButtons[15] = SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 3276;
+    ControlsManager.m_NewState.mappedButtons[16] = SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 3276;
 
     if (ControlsManager.m_bFirstCapture == true) {
         memcpy(&ControlsManager.m_OldState, &ControlsManager.m_NewState, sizeof(ControlsManager.m_NewState));
@@ -1993,11 +2007,11 @@ void CapturePad(RwInt32 padID)
     // Gamepad axes are guaranteed to return 0.0f if that particular gamepad doesn't have that axis.
     // And that's really good for sticks, because gamepads return 0.0 for them when sticks are in released state.
     // Stick position is converted from range [-32768; 32767] to [-1; +1]
-    leftStickPos.x = (ControlsManager.m_NewState.isGamepad && numAxes >= 1) ? SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_LEFTX) / 32768.0f : 0.0f;
-    leftStickPos.y = (ControlsManager.m_NewState.isGamepad && numAxes >= 2) ? SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_LEFTY) / 32768.0f : 0.0f;
+    leftStickPos.x = SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_LEFTX) / 32768.0f;
+    leftStickPos.y = SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_LEFTY) / 32768.0f;
 
-    rightStickPos.x = (ControlsManager.m_NewState.isGamepad && numAxes >= 3) ? SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_RIGHTX) / 32768.0f : 0.0f;
-    rightStickPos.y = (ControlsManager.m_NewState.isGamepad && numAxes >= 4) ? SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_RIGHTY) / 32768.0f : 0.0f;
+    rightStickPos.x = SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_RIGHTX) / 32768.0f;
+    rightStickPos.y = SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_RIGHTY) / 32768.0f;
 
     {
         if (CPad::m_bMapPadOneToPadTwo)
@@ -2014,19 +2028,19 @@ void CapturePad(RwInt32 padID)
         CPad *pad = CPad::GetPad(bs.padID);
 
         if (Abs(leftStickPos.x)  > ControlsManager.m_lStickDeadzone)
-            pad->PCTempJoyState.LeftStickX	= (int32)(leftStickPos.x  * 128.0f * ControlsManager.m_lStickSensX);
+            pad->PCTempJoyState.LeftStickX	= Clamp((int32)(leftStickPos.x  * 128.0f * ControlsManager.m_lStickSensX), -128, 128);
 
         if (Abs(leftStickPos.y)  > ControlsManager.m_lStickDeadzone)
-            pad->PCTempJoyState.LeftStickY	= (int32)(leftStickPos.y  * 128.0f * ControlsManager.m_lStickSensY);
+            pad->PCTempJoyState.LeftStickY	= Clamp((int32)(leftStickPos.y  * 128.0f * ControlsManager.m_lStickSensY), -128, 128);
 
         if (Abs(rightStickPos.x) > ControlsManager.m_rStickDeadzone)
-            pad->PCTempJoyState.RightStickX = (int32)(rightStickPos.x * 128.0f * ControlsManager.m_rStickSensX);
+            pad->PCTempJoyState.RightStickX = Clamp((int32)(rightStickPos.x * 128.0f * ControlsManager.m_rStickSensX), -128, 128);
 
         if (Abs(rightStickPos.y) > ControlsManager.m_rStickDeadzone)
-            pad->PCTempJoyState.RightStickY = (int32)(rightStickPos.y * 128.0f * ControlsManager.m_rStickSensY);
+            pad->PCTempJoyState.RightStickY = Clamp((int32)(rightStickPos.y * 128.0f * ControlsManager.m_rStickSensY), -128, 128);
     }
 
-    _psHandleVibration(gamepad);
+    _psHandleVibration(gamepad, bs.padID);
 }
 
 void joysChangeCB(int jid, int event)
@@ -2035,22 +2049,22 @@ void joysChangeCB(int jid, int event)
         if (PSGLOBAL(joy1id) == -1) {
             assert(gamepad1 == nullptr);
             gamepad1 = SDL_GameControllerOpen(jid);
-            assert(gamepad1 != nullptr);
+            if (!gamepad1) return;
 #ifdef DETECT_JOYSTICK_MENU
-            strncpy(gSelectedJoystickName, SDL_JoystickNameForIndex(jid), sizeof(gSelectedJoystickName));
+            snprintf(gSelectedJoystickName, sizeof(gSelectedJoystickName), "%s", SDL_JoystickNameForIndex(jid));
 #endif
             // This is behind LOAD_INI_SETTINGS, because otherwise the Init call below will destroy/overwrite your bindings.
-#ifdef LOAD_INI_SETTINGS
             SDL_Joystick* joy = SDL_GameControllerGetJoystick(gamepad1);
+            PSGLOBAL(joy1id) = SDL_JoystickInstanceID(joy);
+#ifdef LOAD_INI_SETTINGS
             int count = SDL_JoystickNumButtons(joy);
-            ControlsManager.InitDefaultControlConfigJoyPad(count);
-            PSGLOBAL(joy1id) = SDL_JoystickInstanceID(joy);	// needed to get right ID for remove event
+            ControlsManager.InitDefaultControlConfigJoyPad(count);	// needed to get right ID for remove event
             // Do not close the controller handle, it is done in the device remove handler (below)
 #endif
         } else if (PSGLOBAL(joy2id) == -1) {
             assert(gamepad2 == nullptr);
             gamepad2 = SDL_GameControllerOpen(jid);
-            assert(gamepad2 != nullptr);
+            if (!gamepad2) return;
             SDL_Joystick* joy = SDL_GameControllerGetJoystick(gamepad2);
             PSGLOBAL(joy2id) = SDL_JoystickInstanceID(joy);	// needed to get right ID for remove event
         }
@@ -2059,8 +2073,13 @@ void joysChangeCB(int jid, int event)
         if (PSGLOBAL(joy1id) == jid) {
             assert(gamepad1 != nullptr);
             SDL_GameControllerClose(gamepad1);
-            PSGLOBAL(joy1id) = -1;
-            gamepad1 = nullptr;
+            CPad::GetPad(0)->PCTempJoyState.Clear();
+            // Keep the remaining controller usable when the primary is unplugged.
+            gamepad1 = gamepad2;
+            PSGLOBAL(joy1id) = PSGLOBAL(joy2id);
+            gamepad2 = nullptr;
+            PSGLOBAL(joy2id) = -1;
+            ControlsManager.m_bFirstCapture = true;
         } else if (PSGLOBAL(joy2id) == jid) {
             assert(gamepad2 != nullptr);
             SDL_GameControllerClose(gamepad2);

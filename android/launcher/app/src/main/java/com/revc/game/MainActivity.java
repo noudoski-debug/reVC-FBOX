@@ -12,6 +12,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 
@@ -26,29 +27,37 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         gameRoot = new File(getExternalFilesDir(null), "ViceCity");
 
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            new int[]{0xff101525, 0xff25203c, 0xff14383e}));
+        getWindow().setStatusBarColor(0xff101525);
+        getWindow().setNavigationBarColor(0xff101525);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER);
-        layout.setPadding(32, 32, 32, 32);
-        TextView title = new TextView(this);
-        title.setText("VICE REWORKED");
-        title.setTextSize(30);
-        title.setGravity(Gravity.CENTER);
-        layout.addView(title);
-        status = new TextView(this);
-        status.setText("Выбери папку с файлами PC-версии Vice City. Нужны data/gta_vc.dat и models/gta3.img.");
-        status.setTextSize(16);
-        status.setPadding(0, 24, 0, 24);
-        layout.addView(status);
-        Button choose = new Button(this);
-        choose.setText("Выбрать папку игры");
-        choose.setOnClickListener(v -> pickFolder());
-        layout.addView(choose);
+        int padding = (int)(24 * getResources().getDisplayMetrics().density);
+        layout.setPadding(padding, padding, padding, padding);
+        scroll.addView(layout);
+        label(layout, "FBOX  /  ANDROID", 14, 0xff60e6db);
+        label(layout, "VICE\nREWORKED", 38, 0xffff65ad);
+        label(layout, "Твой город. Твои правила.", 17, 0xffffffff);
+        status = label(layout, "Выбери файлы PC-версии: data/gta_vc.dat и models/gta3.img.", 15, 0xffb8c4d8);
         Button play = new Button(this);
-        play.setText("Запустить Vice City");
-        play.setOnClickListener(v -> launchGame());
-        layout.addView(play);
-        setContentView(layout);
+        play.setText("▶  Играть");
+        play.setOnClickListener(v -> launchGame()); layout.addView(play);
+        Button choose = new Button(this);
+        choose.setText("Импортировать папку игры");
+        choose.setOnClickListener(v -> { if (!importing) pickFolder(); }); layout.addView(choose);
+        label(layout, "УПРАВЛЕНИЕ", 20, 0xff60e6db);
+        slider(layout, "Мёртвая зона", "deadzone", 15, 0, 40);
+        slider(layout, "Чувствительность", "sensitivity", 100, 25, 200);
+        toggle(layout, "Вибрация геймпада", "vibration");
+        toggle(layout, "Не выключать экран в игре", "keep_screen");
+        controller = label(layout, "", 15, 0xffb8c4d8);
+        diagnostics = label(layout, "Проверка геймпада: нажми кнопку или отклони стик.\nКрестовина — навигация, A — выбор.", 15, 0xff60e6db);
+        setContentView(scroll);
+        play.requestFocus();
 
         String saved = getPreferences(MODE_PRIVATE).getString("game_root", null);
         if (saved != null) {
@@ -57,43 +66,112 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean importing;
+    private TextView controller, diagnostics;
+    private TextView label(LinearLayout parent, String text, int size, int color) {
+        TextView v = new TextView(this); v.setText(text); v.setTextSize(size);
+        v.setTextColor(color); v.setPadding(0, 16, 0, 16); parent.addView(v); return v;
+    }
+    private void toggle(LinearLayout parent, String title, String key) {
+        android.widget.Switch v = new android.widget.Switch(this);
+        v.setText(title); v.setTextColor(0xffffffff);
+        v.setChecked(getPreferences(MODE_PRIVATE).getBoolean(key, true));
+        v.setOnCheckedChangeListener((button, checked) -> getPreferences(MODE_PRIVATE).edit().putBoolean(key, checked).apply());
+        parent.addView(v);
+    }
+    private void slider(LinearLayout parent, String title, String key, int fallback, int min, int max) {
+        TextView value = label(parent, title, 16, 0xffffffff);
+        android.widget.SeekBar bar = new android.widget.SeekBar(this); bar.setMax(max-min);
+        int saved = Math.max(min, Math.min(max, getPreferences(MODE_PRIVATE).getInt(key, fallback)));
+        bar.setProgress(saved-min); value.setText(title + ": " + saved + "%");
+        bar.setContentDescription(title);
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar b, int n, boolean user) {
+                value.setText(title + ": " + (n+min) + "%");
+                if (user) getPreferences(MODE_PRIVATE).edit().putInt(key, n+min).apply();
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            public void onStopTrackingTouch(android.widget.SeekBar b) {}
+        }); parent.addView(bar);
+    }
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (event.getDevice() != null && event.getDevice().supportsSource(android.view.InputDevice.SOURCE_GAMEPAD)) {
+            diagnostics.setText("Кнопка: " + android.view.KeyEvent.keyCodeToString(event.getKeyCode()));
+            if (event.getKeyCode() == android.view.KeyEvent.KEYCODE_BUTTON_A) {
+                android.view.View focus = getCurrentFocus();
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP && focus != null) focus.performClick();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        if (e.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)) {
+            controller.setText("Геймпад: " + (e.getDevice() == null ? "—" : e.getDevice().getName()));
+            diagnostics.setText(String.format(java.util.Locale.ROOT, "LX %+.2f  LY %+.2f\nRX %+.2f  RY %+.2f\nLT %.2f  RT %.2f",
+                e.getAxisValue(0), e.getAxisValue(1), e.getAxisValue(11), e.getAxisValue(14), e.getAxisValue(17), e.getAxisValue(18)));
+        }
+        return super.dispatchGenericMotionEvent(e);
+    }
     private void pickFolder() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         startActivityForResult(intent, PICK_GAME_FOLDER);
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != PICK_GAME_FOLDER || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (importing) return;
+        importing = true;
+        status.setText("Импорт файлов… Не закрывай приложение.");
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED);
         Uri tree = data.getData();
+        new Thread(() -> {
         try {
-            getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             File staging = new File(gameRoot.getParentFile(), "ViceCity.importing");
             deleteTree(staging);
             if (!copyTree(tree, staging) || !isGameRoot(staging)) {
                 deleteTree(staging);
-                status.setText("Не нашёл data/gta_vc.dat и models/gta3.img. Выбери корневую папку игры.");
+                showStatus("Не нашёл data/gta_vc.dat и models/gta3.img. Выбери корневую папку игры.");
                 return;
             }
-            deleteTree(gameRoot);
-            if (!staging.renameTo(gameRoot)) throw new Exception("Не удалось сохранить файлы игры");
+            File backup = new File(gameRoot.getParentFile(), "ViceCity.backup");
+            if (backup.exists()) throw new Exception("Обнаружена резервная копия ViceCity.backup — сохрани её перед импортом");
+            boolean previous = gameRoot.exists();
+            if (previous && !gameRoot.renameTo(backup)) throw new Exception("Не удалось сохранить прежнюю установку");
+            if (!staging.renameTo(gameRoot)) {
+                if (previous) backup.renameTo(gameRoot);
+                throw new Exception("Не удалось сохранить файлы игры");
+            }
+            deleteTree(backup);
             getPreferences(MODE_PRIVATE).edit().putString("game_root", gameRoot.getAbsolutePath()).apply();
-            status.setText("Данные скопированы. Теперь нажми «Запустить Vice City».");
+            showStatus("Данные скопированы. Нажми «Играть».");
         } catch (Exception e) {
-            status.setText("Импорт не удался: " + e.getMessage());
+            showStatus("Импорт не удался: " + e.getMessage());
+        } finally {
+            deleteTree(new File(gameRoot.getParentFile(), "ViceCity.importing"));
+            runOnUiThread(() -> {
+                importing = false;
+                if (!isDestroyed()) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            });
         }
+        }, "ViceCity-import").start();
     }
 
+    private void showStatus(String text) { runOnUiThread(() -> { if (!isDestroyed()) status.setText(text); }); }
+
     private boolean copyTree(Uri tree, File dest) throws Exception {
-        dest.mkdirs();
-        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+        if (!dest.isDirectory() && !dest.mkdirs()) throw new IOException("Не удалось создать папку");
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, (DocumentsContract.isDocumentUri(this, tree) ? DocumentsContract.getDocumentId(tree) : DocumentsContract.getTreeDocumentId(tree)));
         try (Cursor cursor = getContentResolver().query(children,
                 new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
             if (cursor == null) return false;
             while (cursor.moveToNext()) {
                 String id = cursor.getString(0), name = cursor.getString(1), mime = cursor.getString(2);
                 Uri child = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+                if (name == null || name.equals(".") || name.equals("..") || name.contains("/") || name.contains("\\"))
+                    throw new IOException("Недопустимое имя файла");
                 File out = new File(dest, name);
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
                     if (!copyTree(child, out)) return false;
@@ -132,12 +210,16 @@ public class MainActivity extends Activity {
     }
 
     private void launchGame() {
-        if (!isGameRoot(gameRoot)) {
+        if (importing || !isGameRoot(gameRoot)) {
             status.setText("Сначала выбери папку с данными Vice City.");
             return;
         }
         Intent intent = new Intent(this, org.libsdl.app.SDLActivity.class);
         intent.putExtra(GAME_PATH_EXTRA, gameRoot.getAbsolutePath());
+        intent.putExtra("com.revc.game.DEADZONE", getPreferences(MODE_PRIVATE).getInt("deadzone", 15) / 100.0f);
+        intent.putExtra("com.revc.game.SENSITIVITY", getPreferences(MODE_PRIVATE).getInt("sensitivity", 100) / 100.0f);
+        intent.putExtra("com.revc.game.VIBRATION", getPreferences(MODE_PRIVATE).getBoolean("vibration", true));
+        intent.putExtra("com.revc.game.KEEP_SCREEN", getPreferences(MODE_PRIVATE).getBoolean("keep_screen", true));
         startActivity(intent);
     }
 

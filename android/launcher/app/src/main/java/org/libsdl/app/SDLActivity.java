@@ -380,6 +380,15 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             nativeSetGamePath(gamePath);
         }
 
+        nativeSetLauncherSettings(
+            getIntent().getFloatExtra("com.revc.game.DEADZONE", 0.15f),
+            getIntent().getFloatExtra("com.revc.game.SENSITIVITY", 1.0f),
+            getIntent().getBooleanExtra("com.revc.game.VIBRATION", true));
+        if (getIntent().getBooleanExtra("com.revc.game.KEEP_SCREEN", true))
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
         // Initialize state
         SDL.initialize();
 
@@ -929,6 +938,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     public static native String nativeGetHint(String name);
     public static native boolean nativeGetHintBoolean(String name, boolean default_value);
     public static native void nativeSetenv(String name, String value);
+    public static native void nativeSetLauncherSettings(float deadzone, float sensitivity, boolean vibration);
     public static native void nativeSetGamePath(String path);
     public static native void onNativeOrientationChanged(int orientation);
     public static native void nativeAddTouch(int touchId, String name);
